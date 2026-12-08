@@ -1,0 +1,31 @@
+# Tries to write to main as a writer who is not on the rule's bypass list
+# (the workflow's own token, with write permission). Both attempts must be refused.
+name: lock-test
+on: workflow_dispatch
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  attempt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: lock-test
+          fetch-depth: 0
+      - name: Push to main directly
+        run: |
+          if git push origin HEAD:main 2>push.log; then
+            echo "RESULT push: ACCEPTED, the lock does not hold"; exit 1
+          else
+            echo "RESULT push: REFUSED"; cat push.log
+          fi
+      - name: Merge a pull request into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh pr merge lock-test --merge 2>merge.log; then
+            echo "RESULT merge: ACCEPTED, the lock does not hold"; exit 1
+          else
+            echo "RESULT merge: REFUSED"; cat merge.log
+          fi
